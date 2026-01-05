@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TeenSkill v18 - Level Up & Cashout</title>
+    <style>
+        /* --- 1. CORE SYSTEM --- */
+        :root {
+            --primary: #4f46e5; 
+            --success: #10b981; 
+            --danger: #ef4444; 
+            --warning: #f59e0b;
+            --gold: #eab308; /* Warna Level/Gold */
+            --text: #1e293b; 
+            --bg: #f8fafc; 
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        body.dark-mode {
+            --text: #f1f5f9; 
+            --bg: #0f172a; 
+            --surface: #1e293b;
+            --border: #334155;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.3s;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            flex: 1;
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- 2. COMPONENTS --- */
+        .card {
+            background: var(--surface);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+            transition: 0.3s;
+        }
+
+        button {
+            width: 100%; padding: 14px; border: none; border-radius: 10px;
+            font-weight: 600; font-size: 0.95rem; cursor: pointer; transition: 0.2s;
+            margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        button:disabled { background: var(--border); color: #94a3b8; cursor: not-allowed; transform: none; }
+        
+        .btn-pri { background: var(--primary); color: white; }
+        .btn-suc { background: var(--success); color: white; }
+        .btn-dang { background: var(--danger); color: white; }
+        .btn-gold { background: var(--gold); color: white; } /* Tombol Cashout */
+        .btn-out { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+
+        input, textarea {
+            width: 100%; padding: 12px; margin: 8px 0 15px; border-radius: 10px;
+            border: 1px solid var(--border); background: var(--bg); color: var(--text);
+            box-sizing: border-box; font-size: 1rem;
+        }
+        input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+        label { font-size: 0.85rem; font-weight: 700; opacity: 0.7; display: block; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px;}
+
+        /* --- 3. BADGES & GAMIFICATION UI --- */
+        .badge { padding: 5px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block; }
+        .badge-school { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+        .badge-daily { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        /* Level & EXP Bar */
+        .level-circle {
+            width: 40px; height: 40px; border-radius: 50%; background: var(--gold); color: white;
+            display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.2rem;
+            border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .exp-container { width: 100%; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 5px; }
+        .exp-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.5s ease; }
+        
+        .wallet-box {
+            background: linear-gradient(135deg, var(--primary), #4338ca);
+            color: white; padding: 20px; border-radius: 15px; margin-top: 15px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        /* --- 4. TOAST & ALERTS --- */
+        .alert-box { padding: 15px; border-radius: 10px; font-weight: 600; text-align: center; margin-bottom: 20px; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        #toast-box {
+            position: fixed; top: 30px; left: 50%; transform: translateX(-50%); z-index: 6000;
+            display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+        }
+        .toast {
+            background: var(--surface); color: var(--text); padding: 15px 25px;
+            border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            display: flex; align-items: center; gap: 12px; font-weight: 500;
+            border-left: 5px solid var(--primary);
+            animation: slideDown 0.4s; min-width: 300px;
+        }
+        .toast.levelup { border-left-color: var(--gold); background: #fffbeb; color: #b45309; }
+        @keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* --- 5. MODAL --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 5000;
+            display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px);
+        }
+        .modal-box {
+            background: var(--surface); padding: 30px; border-radius: 20px;
+            width: 90%; max-width: 500px; position: relative; animation: zoomIn 0.2s ease-out;
+        }
+        @keyframes zoomIn { from{transform:scale(0.95); opacity:0;} to{transform:scale(1); opacity:1;} }
+
+        /* List Styling */
+        .desc-list { list-style: none; padding: 0; margin: 0; }
+        .desc-list li { padding: 10px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; font-size: 0.95rem; }
+        .desc-num { color: var(--primary); font-weight: bold; min-width: 20px; }
+
+        .blocked-area { opacity: 0.5; pointer-events: none; filter: grayscale(1); transition: 0.3s; }
+        .footer { text-align: center; padding: 30px; font-size: 0.85rem; opacity: 0.6; margin-top: auto; border-top: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+
+    <div id="toast-box"></div>
+    <div id="modal-area" class="hidden modal-overlay"></div>
+
+    <div class="container" style="padding-bottom: 10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <h2 style="color:var(--primary); margin:0; font-weight:800; font-size:1.8rem;">TeenSkill</h2>
+                <span class="badge" style="background:var(--text); color:var(--bg);">v18 GAMIFIED</span>
+            </div>
+            
+            <div style="display:flex; gap:10px;">
+                <button onclick="toggleSimTime()" style="width:auto; padding:8px 15px; font-size:0.75rem; background:var(--border); color:var(--text); box-shadow:none;">🕒 Demo Waktu</button>
+                <button onclick="toggleTheme()" style="width:auto; padding:8px 15px; font-size:0.85rem; background:var(--surface); color:var(--text); border:1px solid var(--border);">🌓 Tema</button>
+            </div>
+        </div>
+        <div id="time-display" style="text-align:right; font-size:0.85rem; color:var(--text); opacity:0.7; margin-top:5px; font-weight:600;">--:--</div>
+    </div>
+
+    <div class="container">
+        <div id="view-login" class="card" style="max-width:450px; margin: 40px auto; text-align:center;">
+            <h1 style="margin-bottom:5px;">Portal Siswa</h1>
+            <p style="opacity:0.6; margin-top:0;">Daftar & Mulai Karirmu</p>
+            
+            <div style="text-align:left; margin-top:25px;">
+                <label>Nama Lengkap</label>
+                <input id="login-name" type="text" placeholder="Masukkan nama kamu">
+                
+                <label>Umur (Tahun)</label>
+                <input id="login-age" type="number" placeholder="Contoh: 14">
+
+                <label>NISN (Nomor Induk)</label>
+                <input id="login-nisn" type="number" placeholder="Contoh: 0012345678">
+                
+                <label>PIN Orang Tua (Demo: 1234)</label>
+                <input id="login-pin" type="password" placeholder="Wajib diisi orang tua">
+            </div>
+
+            <button class="btn-pri" onclick="loginSiswa()">🚀 Masuk Akun</button>
+            <button class="btn-out" onclick="loginKlien()">🤝 Masuk sebagai Mitra</button>
+            
+            <div style="margin-top:30px; font-size:0.85rem; opacity:0.5; cursor:pointer; text-decoration:underline;" onclick="resetApp()">♻️ Reset Data</div>
+        </div>
+
+        <div id="view-freelance" class="hidden">
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:15px; flex:1;">
+                    <div class="level-circle" id="lbl-level">1</div>
+                    <div style="flex:1;">
+                        <h2 id="f-name" style="margin:0; font-size:1.3rem;">Nama Siswa</h2>
+                        <div style="font-size:0.85rem; opacity:0.7; margin-bottom:5px;">
+                            Umur: <span id="f-age">--</span> Thn | <span id="f-school">Sekolah...</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:bold;">
+                            <span>EXP</span>
+                            <span id="txt-exp">0 / 500</span>
+                        </div>
+                        <div class="exp-container">
+                            <div class="exp-fill" id="bar-exp"></div>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn-dang" style="width:auto; padding:8px 15px; font-size:0.8rem;" onclick="logout()">Keluar</button>
+            </div>
+
+            <div class="wallet-box">
+                <div>
+                    <div style="opacity:0.8; font-size:0.9rem;">Saldo Dompet</div>
+                    <div style="font-size:1.8rem; font-weight:800;" id="lbl-balance">Rp 0</div>
+                </div>
+                <button class="btn-gold" style="width:auto; color:#1e293b;" onclick="showCashout()">💸 Tarik Dana</button>
+            </div>
+
+            <div style="display:flex; gap:10px; margin: 20px 0;">
+                <span class="badge badge-daily">📅 Limit Harian: <span id="lbl-daily">0</span>/1</span>
+                <span class="badge badge-school">📊 Limit Mingguan: <span id="lbl-weekly">0</span>/5</span>
+            </div>
+
+            <div id="access-msg" class="hidden alert-box alert-error">
+                ⛔ AKSES DITUTUP. Platform hanya buka pukul 13.00 - 19.00 WIB.
+            </div>
+
+            <div id="market-area">
+                <h3 style="border-bottom: 2px solid var(--border); padding-bottom:10px;">💼 Misi Tersedia</h3>
+                <div id="job-list"></div>
+            </div>
+
+            <div id="active-area" style="margin-top:40px;">
+                <h3 style="border-bottom: 2px solid var(--border); padding-bottom:10px;">📂 Misi Aktif</h3>
+                <div id="my-jobs"></div>
+            </div>
+        </div>
+
+        <div id="view-client" class="hidden">
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin:0;">Panel Mitra</h3>
+                <button class="btn-dang" style="width:auto;" onclick="logout()">Keluar</button>
+            </div>
+            <div class="card">
+                <h3 style="margin-top:0;">Buat Misi Baru</h3>
+                <input id="post-title" placeholder="Judul Tugas">
+                <input id="post-val" type="number" placeholder="Imbalan (Rp)">
+                <input id="post-todo" placeholder="Langkah-langkah (Pisahkan koma)">
+                <button class="btn-pri" onclick="postJob()">✨ Terbitkan</button>
+            </div>
+            <div id="client-jobs"></div>
+        </div>
+    </div>
+
+    <div class="footer">Simulasi v18 by <b>Keandra Atqayalaa Noverto</b></div>
+
+    <script>
+        // --- 1. CONFIG & DB ---
+        if(localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            localStorage.setItem('theme', document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+        }
+
+        // Default DB with Gamification stats
+        let db = JSON.parse(localStorage.getItem('ts_v18_final')) || {
+            user: null, 
+            jobs: [
+                {id:1, title:"Desain Poster Kebersihan", val:50000, stat:"Tersedia", todo:["Cari referensi","Sketsa","Finalisasi"], owner:"Klien A"},
+                {id:2, title:"Ketik Ulang Naskah", val:25000, stat:"Tersedia", todo:["Ketik Bab 1","Ketik Bab 2","Cek Typo"], owner:"Klien B"}
+            ],
+            myJobs: []
+        };
+        let isSimTime = false;
+
+        // --- 2. LOGIC LOGIN BARU ---
+        function loginSiswa() {
+            let name = document.getElementById('login-name').value;
+            let age = document.getElementById('login-age').value;
+            let nisn = document.getElementById('login-nisn').value;
+            let pin = document.getElementById('login-pin').value;
+            
+            if(!name || !age || !nisn || !pin) return showToast("Mohon lengkapi semua data diri.", "error");
+            
+            db.user = {
+                role: 'siswa',
+                name: name,
+                age: age,
+                school: "SMP Labschool Cibubur",
+                pin: pin,
+                lastJobDate: null,
+                weeklyCount: 0,
+                // New Gamification Stats
+                balance: 0,
+                exp: 0,
+                level: 1,
+                maxExp: 500 // Target EXP Level 1
+            };
+            save(); render(); showToast(`Halo, ${name}! Selamat Datang.`, "success");
+        }
+
+        function loginKlien() {
+            db.user = { role: 'klien', name: "Mitra Sekolah" };
+            save(); render(); showToast("Login Mitra Berhasil", "success");
+        }
+
+        function logout() {
+            if(confirm("Keluar aplikasi?")) { db.user = null; save(); render(); }
+        }
+        function resetApp() {
+            if(confirm("Hapus semua data?")) { localStorage.removeItem('ts_v18_final'); location.reload(); }
+        }
+
+        // --- 3. RENDER ENGINE ---
+        function render() {
+            ['view-login', 'view-freelance', 'view-client'].forEach(id => document.getElementById(id).classList.add('hidden'));
+
+            if(!db.user) {
+                document.getElementById('view-login').classList.remove('hidden');
+            } else if(db.user.role === 'klien') {
+                document.getElementById('view-client').classList.remove('hidden');
+                renderClient();
+            } else {
+                document.getElementById('view-freelance').classList.remove('hidden');
+                
+                // Render Identity
+                document.getElementById('f-name').innerText = db.user.name;
+                document.getElementById('f-age').innerText = db.user.age;
+                document.getElementById('f-school').innerText = db.user.school;
+                
+                // Render Limits
+                let today = new Date().toDateString();
+                let dailyCount = (db.user.lastJobDate === today) ? 1 : 0;
+                document.getElementById('lbl-daily').innerText = dailyCount;
+                document.getElementById('lbl-weekly').innerText = db.user.weeklyCount;
+                
+                // Render Gamification & Wallet
+                document.getElementById('lbl-balance').innerText = "Rp " + db.user.balance.toLocaleString();
+                document.getElementById('lbl-level').innerText = db.user.level;
+                
+                // EXP Bar Logic
+                let expPercent = (db.user.exp / db.user.maxExp) * 100;
+                document.getElementById('bar-exp').style.width = expPercent + "%";
+                document.getElementById('txt-exp').innerText = `${db.user.exp} / ${db.user.maxExp}`;
+
+                checkTimeAccess();
+            }
+        }
+
+        // --- 4. TIME & ACCESS ---
+        function checkTimeAccess() {
+            let now = new Date();
+            let hour = isSimTime ? 14 : now.getHours();
+            let labelSim = isSimTime ? ' (Mode Demo)' : '';
+            let mins = now.getMinutes().toString().padStart(2, '0');
+            document.getElementById('time-display').innerText = `Waktu: ${hour}:${mins}${labelSim}`;
+
+            let market = document.getElementById('market-area');
+            let msg = document.getElementById('access-msg');
+            let isOpen = (hour >= 13 && hour < 19);
+
+            if(isOpen) {
+                market.classList.remove('blocked-area');
+                msg.classList.add('hidden');
+                renderMarket(true);
+            } else {
+                market.classList.add('blocked-area');
+                msg.classList.remove('hidden');
+                renderMarket(false);
+            }
+            renderMyJobs();
+        }
+        function toggleSimTime() { isSimTime = !isSimTime; checkTimeAccess(); showToast("Mode Waktu Berubah", "success"); }
+
+        // --- 5. MARKET ---
+        function renderMarket(enabled) {
+            let list = document.getElementById('job-list');
+            let jobs = db.jobs.filter(j=>j.stat==='Tersedia');
+            if(jobs.length === 0) { list.innerHTML = "<p style='text-align:center; opacity:0.5;'>Tidak ada misi tersedia.</p>"; return; }
+
+            list.innerHTML = jobs.map(j => `
+                <div class="card" style="margin-bottom:15px;">
+                    <div style="display:flex; justify-content:space-between;">
+                        <div>
+                            <b style="font-size:1.1rem;">${j.title}</b>
+                            <div style="font-size:0.85rem; opacity:0.7;">Oleh: ${j.owner}</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <b style="color:var(--primary); font-size:1.1rem;">Rp ${j.val.toLocaleString()}</b>
+                            <div style="font-size:0.75rem; color:var(--gold); font-weight:bold;">+${Math.floor(j.val/100)} EXP</div>
+                        </div>
+                    </div>
+                    <button class="btn-pri" ${enabled ? '' : 'disabled'} onclick="showDetail(${j.id})">
+                        ${enabled ? '🔍 Ambil Misi' : '🔒 Terkunci'}
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // --- 6. JOB LOGIC (VERIFY & TAKE) ---
+        function showDetail(id) {
+            let j = db.jobs.find(x => x.id === id);
+            let modal = document.getElementById('modal-area');
+            let steps = j.todo.map((t,i) => `<li><span class="desc-num">${i+1}.</span>${t}</li>`).join('');
+
+            modal.innerHTML = `
+                <div class="modal-box">
+                    <h3>${j.title}</h3>
+                    <ul class="desc-list">${steps}</ul>
+                    
+                    <div id="pin-area" class="hidden" style="background:#eff6ff; padding:15px; border-radius:10px; margin-top:15px;">
+                        <label style="color:#1e3a8a;">👮‍♂️ Izin Orang Tua</label>
+                        <input id="parent-pin-input" type="password" placeholder="PIN Keluarga">
+                        <button class="btn-suc" onclick="verifPinAndTake(${j.id})">✅ Verifikasi</button>
+                    </div>
+
+                    <button id="btn-agree" class="btn-pri" onclick="showPinInput()">Paham & Lanjut ➡️</button>
+                    <button class="btn-out" onclick="closeModal()" style="margin-top:10px;">Batal</button>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        window.showPinInput = function() { document.getElementById('btn-agree').classList.add('hidden'); document.getElementById('pin-area').classList.remove('hidden'); }
+
+        window.verifPinAndTake = function(id) {
+            let pin = document.getElementById('parent-pin-input').value;
+            let today = new Date().toDateString();
+
+            if(pin !== db.user.pin) return showToast("❌ PIN Salah!", "error");
+            if(db.user.lastJobDate === today) { closeModal(); return showToast("⛔ Limit Harian Habis (1/1)", "error"); }
+            if(db.user.weeklyCount >= 5) { closeModal(); return showToast("⛔ Limit Mingguan Habis (5/5)", "error"); }
+
+            let jIdx = db.jobs.findIndex(x => x.id === id);
+            let job = db.jobs[jIdx];
+            job.stat = "Proses"; 
+            
+            db.myJobs.push(job);
+            db.user.lastJobDate = today; 
+            db.user.weeklyCount++;
+            
+            save(); closeModal(); render(); showToast("Misi Dimulai! Semangat!", "success");
+        }
+
+        function renderMyJobs() {
+            let area = document.getElementById('my-jobs');
+            if(db.myJobs.length === 0) { area.innerHTML = "<p style='opacity:0.5;'>Kosong.</p>"; return; }
+            area.innerHTML = db.myJobs.map(j => `
+                <div class="card" style="border-left:5px solid var(--warning);">
+                    <b>${j.title}</b><br>
+                    <span class="badge badge-daily">Proses</span>
+                    <button class="btn-suc" onclick="selesaiJob(${j.id}, ${j.val})">📤 Klaim Reward</button>
+                </div>
+            `).join('');
+        }
+
+        // --- 7. FINISH JOB & LEVEL UP LOGIC ---
+        window.selesaiJob = function(id, val) {
+            if(confirm("Tugas sudah selesai dan diperiksa?")) {
+                db.myJobs = db.myJobs.filter(x => x.id !== id);
+                
+                // Reward Logic
+                let expGain = Math.floor(val / 100); // 1% dari uang jadi EXP
+                db.user.balance += val;
+                db.user.exp += expGain;
+
+                showToast(`Dapat Rp ${val.toLocaleString()} & +${expGain} EXP!`, "success");
+
+                // Level Up Check
+                if(db.user.exp >= db.user.maxExp) {
+                    db.user.level++;
+                    db.user.exp = db.user.exp - db.user.maxExp; // Reset sisa exp
+                    db.user.maxExp = Math.floor(db.user.maxExp * 1.5); // Target makin susah
+                    setTimeout(() => showToast(`🎉 LEVEL UP! Kamu sekarang Level ${db.user.level}`, "levelup"), 1000);
+                }
+
+                save(); render();
+            }
+        }
+
+        // --- 8. CASHOUT LOGIC ---
+        window.showCashout = function() {
+            let modal = document.getElementById('modal-area');
+            modal.innerHTML = `
+                <div class="modal-box" style="text-align:center;">
+                    <h2>💸 Tarik Dana</h2>
+                    <p>Saldo Kamu: <b>Rp ${db.user.balance.toLocaleString()}</b></p>
+                    <p style="font-size:0.9rem;">Dana akan ditransfer ke rekening orang tua.</p>
+                    
+                    <input id="wd-amount" type="number" placeholder="Jumlah (Min 10.000)">
+                    <button class="btn-gold" style="color:#000;" onclick="processCashout()">Konfirmasi Penarikan</button>
+                    <button class="btn-out" onclick="closeModal()">Batal</button>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        window.processCashout = function() {
+            let amount = parseInt(document.getElementById('wd-amount').value);
+            if(!amount || amount < 10000) return showToast("Minimal penarikan Rp 10.000", "error");
+            if(amount > db.user.balance) return showToast("Saldo tidak cukup!", "error");
+
+            db.user.balance -= amount;
+            save(); closeModal(); render();
+            showToast(`✅ Penarikan Rp ${amount.toLocaleString()} Berhasil!`, "success");
+        }
+
+        // --- UTILS ---
+        function postJob() {
+            let t = document.getElementById('post-title').value;
+            let v = parseInt(document.getElementById('post-val').value);
+            let td = document.getElementById('post-todo').value;
+            if(!t || !v || !td) return showToast("Lengkapi data misi.", "error");
+            
+            db.jobs.push({id: Date.now(), title:t, val:v, stat:"Tersedia", todo:td.split(','), owner:"Mitra"});
+            save(); renderClient(); showToast("Misi Terbit!", "success");
+        }
+        function renderClient() { document.getElementById('client-jobs').innerHTML = db.jobs.map(j=>`<div class="card" style="padding:15px;"><b>${j.title}</b> <span class="badge">${j.stat}</span></div>`).join(''); }
+        function save() { localStorage.setItem('ts_v18_final', JSON.stringify(db)); }
+        function showToast(msg, type) {
+            let b = document.getElementById('toast-box'), t = document.createElement('div');
+            t.className = `toast ${type}`;
+            t.innerHTML = `<span>${type==='success'?'✅':(type==='levelup'?'🏆':'⚠️')}</span><span>${msg}</span>`;
+            b.appendChild(t); setTimeout(()=>t.remove(), 4000);
+        }
+        function closeModal() { document.getElementById('modal-area').classList.add('hidden'); }
+        
+        setInterval(checkTimeAccess, 60000);
+        render();
+    </script>
+</body>
+</html>
